@@ -23,4 +23,7 @@ jobs:
       - uses: ./.github/actions/setup-circt
       - run: npm ci --ignore-scripts --offline
       - run: npm test
-      - run: npm pack --workspaces --ignore-scripts --dry-run
+      - name: Test a standalone JavaScript and TypeScript installation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts" --ignore-scripts --no-save --no-audit --no-fund typescript@5.9.3
+          PATH="$RUNNER_TEMP/ts/node_modules/.bin:$PATH" npm run test:packed

@@ -8,6 +8,10 @@ Use Node.js 20 or newer. Install [firtool-1.143.0](https://github.com/llvm/circt
 and add its `bin` directory to `PATH`. The package uses a local compiler
 process and requires no npm dependencies.
 
+```sh
+npm install @circt/core@0.0.1-alpha.1
+```
+
 ```js
 import { compileMLIR, verify } from '@circt/core';
 import { writeFile } from 'node:fs/promises';

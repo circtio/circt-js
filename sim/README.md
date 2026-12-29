@@ -9,8 +9,10 @@ Use Node.js 20 or newer with the [firtool-1.143.0](https://github.com/llvm/circt
 distribution's `circt-opt` and `arcilator` on PATH. This package uses
 `@circt/core` to verify input and pass MLIR bytecode to Arcilator.
 
-Run this on Node.js 20.6 or newer in a project with both packages installed. The included
-`register.mlir` samples an eight-bit register before and after a rising edge.
+Install the simulator with `npm install @circt/sim@0.0.1-alpha.1`. npm
+installs the matching compiler client automatically. Run this example on
+Node.js 20.6 or newer. The included `register.mlir` samples an eight-bit
+register before and after a rising edge.
 
 ```js
 import { readFile } from 'node:fs/promises';

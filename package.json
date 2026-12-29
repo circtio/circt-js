@@ -7,9 +7,10 @@
   "repository": { "type": "git", "url": "git+https://github.com/circtio/circt-js.git" },
   "bugs": { "url": "https://github.com/circtio/circt-js/issues" },
   "type": "module",
-  "workspaces": ["core", "sim"],
+  "workspaces": ["core", "sim", "circt"],
   "scripts": {
-    "test": "node --test core/test.mjs sim/test.mjs"
+    "test": "node --test core/test.mjs sim/test.mjs circt/test.mjs",
+    "test:packed": "node test/packed.mjs"
   },
   "engines": { "node": ">=20" }
 }
