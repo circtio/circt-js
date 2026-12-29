@@ -13,17 +13,29 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: 20
+            npm: 10.8.2
+          - node: 22
+            npm: 11.19.1
+          - node: 24
+            npm: 12.2.3
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - uses: ./.github/actions/setup-circt
+      - name: Install the test tools outside the SDK
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-save --no-audit --no-fund npm@${{ matrix.npm }} typescript@5.9.3
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --offline
       - run: npm test
       - name: Test a standalone JavaScript and TypeScript installation
-        run: |
-          npm install --prefix "$RUNNER_TEMP/ts" --ignore-scripts --no-save --no-audit --no-fund typescript@5.9.3
-          PATH="$RUNNER_TEMP/ts/node_modules/.bin:$PATH" npm run test:packed
+        run: npm run test:packed

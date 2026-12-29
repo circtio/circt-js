@@ -11,9 +11,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'circt-client-'));
 const run = (cmd, args, cwd = dir) => execFileSync(cmd, args, { cwd, encoding: 'utf8' });
 try {
-  const packed = JSON.parse(run('npm', [
+  // npm 10 and 11 return an array. npm 12 keys the entries by package name.
+  const packed = Object.values(JSON.parse(run('npm', [
     'pack', '--workspaces', '--offline', '--ignore-scripts', '--json', '--pack-destination', dir
-  ], root));
+  ], root)));
   const archives = Object.fromEntries(packed.map(pkg => [pkg.name, 'file:./' + pkg.filename]));
   const { ['@circt/circt']: sdk, ...overrides } = archives;
   assert.ok(sdk);
