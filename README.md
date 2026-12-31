@@ -45,7 +45,7 @@ renderer and examples have separate repositories.
 
 ## Test the SDK
 
-Use Node.js 20.6 or later. Add the [firtool-1.143.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.143.0)
+Use Node.js 20.6 or later. Add the [firtool-1.162.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)
 to `PATH` so both `circt-opt` and `arcilator` resolve to that release.
 With the shared Linux distribution, put its `lib` directory on
 `LD_LIBRARY_PATH`. The SDK needs no other project checkouts.

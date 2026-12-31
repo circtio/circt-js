@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-export const RELEASE = 'firtool-1.143.0';
+export const RELEASE = 'firtool-1.162.0';
 export class InvalidModule extends Error {}
 
 function run(args, input) {

@@ -10,7 +10,7 @@ This independent SDK is part of [circtio](https://github.com/circtio).
 npm install @circt/circt@0.0.1-alpha.1
 ```
 
-Use Node.js 20 or later. Install the [firtool-1.143.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.143.0)
+Use Node.js 20 or later. Install the [firtool-1.162.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)
 separately. Add its `bin` directory to `PATH` for `circt-opt` and
 `arcilator`. With the shared Linux build, add its `lib` directory to
 `LD_LIBRARY_PATH`. Simulation runs native code. Run only trusted testbenches.
