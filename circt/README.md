@@ -4,10 +4,14 @@ Compile hardware MLIR and run testbenches from Node.js. One import provides
 the compiler client, the Arcilator simulator and their TypeScript types.
 This independent SDK is part of [circtio](https://github.com/circtio).
 
-## Install
+## Run from source
+
+The preview uses the local npm workspaces. Save the example in the checkout root.
 
 ```sh
-npm install @circt/circt@0.0.1-alpha.1
+git clone --depth 1 https://github.com/circtio/circt-js.git
+cd circt-js
+npm ci --offline --ignore-scripts
 ```
 
 Use Node.js 20 or later. Install the [firtool-1.162.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)

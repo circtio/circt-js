@@ -6,10 +6,13 @@ an independent project unaffiliated with upstream LLVM and CIRCT.
 
 Use Node.js 20 or newer. Install [firtool-1.162.0](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)
 and add its `bin` directory to `PATH`. The package uses a local compiler
-process and requires no npm dependencies.
+process and requires no npm dependencies. Run the example from the root
+of the SDK checkout after linking its npm workspaces.
 
 ```sh
-npm install @circt/core@0.0.1-alpha.1
+git clone --depth 1 https://github.com/circtio/circt-js.git
+cd circt-js
+npm ci --offline --ignore-scripts
 ```
 
 ```js

@@ -5,11 +5,13 @@ and simulate testbenches in Node.js. One dependency supplies the compiler
 and simulator. Both packages are also available individually.
 
 Use Node.js 20 or later with the [native CIRCT tools](#test-the-sdk).
-Install the preview in your project or [test a checkout](#test-the-sdk)
-directly.
+The preview runs from source. Install the workspace links and save the
+example below in the checkout root.
 
 ```sh
-npm install @circt/circt@0.0.1-alpha.1
+git clone --depth 1 https://github.com/circtio/circt-js.git
+cd circt-js
+npm ci --offline --ignore-scripts
 ```
 
 Save this as `sum.mjs` and run `node sum.mjs`.
