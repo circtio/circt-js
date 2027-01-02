@@ -7,9 +7,15 @@ step it in Node and compile it through CIRCT. The DSL emits the same
 ## Try a circuit in Node
 
 Use Node.js 20.6 or later. The `0.3.0-alpha.1` release archives include
-the Rust graph interpreter and Node-API bridge for Linux with glibc and
-macOS on x64 and Arm64. The interpreter runs without compiler tools.
-To start a session with this version from npm, run
+the Rust graph interpreter and Node-API bridge for Linux with glibc 2.34+
+and macOS 11+ on x64 and Arm64. The interpreter runs without compiler tools.
+For the preview, extract the `npm-sdk` artifact from a passing
+[JavaScript release archives run](https://github.com/circtio/circt-js/actions)
+to `sdk/` in a new project. Run `npm init -y` and then
+`npm install --offline --ignore-scripts ./sdk/*.tgz`. Start `node`
+in the project directory.
+
+Once the version is available on npm, you can install it directly.
 
 ```sh
 npm install @circt/circt@0.3.0-alpha.1

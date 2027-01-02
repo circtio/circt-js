@@ -3,7 +3,7 @@
 ## Run a graph interactively
 
 The npm release archives provide the Rust interpreter through
-`@circt/core` on Linux with glibc and macOS (x64 and Arm64).
+`@circt/core` on Linux with glibc 2.34+ and macOS 11+ (x64 and Arm64).
 For a source build, run `npm run build:graph` at the root of the SDK
 with the matching `circt-runtime` checkout alongside it.
 Use `openGraph(graph)` on a

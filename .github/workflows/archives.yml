@@ -20,7 +20,7 @@ jobs:
             target: linux-x64
           - os: ubuntu-24.04-arm
             target: linux-arm64
-          - os: macos-15
+          - os: macos-26
             target: darwin-arm64
           - os: macos-15-intel
             target: darwin-x64
@@ -33,7 +33,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Keep the bridge independent of the macOS runner version
+        if: runner.os == 'macOS'
+        run: echo "MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-graph
+      - name: Check the glibc version required by both libraries
+        if: runner.os == 'Linux'
+        run: |
+          for file in core/native/prebuilds/*/*; do
+            required=$(readelf --version-info "$file" | grep -Eo 'GLIBC_[0-9.]+' | cut -d_ -f2 | sort -Vu | tail -1)
+            echo "$file needs glibc $required"
+            dpkg --compare-versions "$required" le 2.34
+          done
+      - name: Check the minimum macOS version of both libraries
+        if: runner.os == 'macOS'
+        run: |
+          for file in core/native/prebuilds/*/*; do
+            otool -l "$file" | grep -E '^[[:space:]]*minos 11\.0(\.0)?$'
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
@@ -68,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
