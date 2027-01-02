@@ -9,16 +9,12 @@ step it in Node and compile it through CIRCT. The DSL emits the same
 Use Node.js 20.6 or later. The `0.3.0-alpha.1` release archives include
 the Rust graph interpreter and Node-API bridge for Linux with glibc 2.34+
 and macOS 11+ on x64 and Arm64. The interpreter runs without compiler tools.
-For the preview, extract the `npm-sdk` artifact from a passing
-[JavaScript release archives run](https://github.com/circtio/circt-js/actions)
-to `sdk/` in a new project. Run `npm init -y` and then
-`npm install --offline --ignore-scripts ./sdk/*.tgz`. Start `node`
-in the project directory.
-
-Once the version is available on npm, you can install it directly.
+Install the [SDK from npm](https://www.npmjs.com/package/@circt/circt)
+in an empty project. Both `latest` and `next` point to `0.3.0-alpha.1`
+for this release. To pin it, use `npm install @circt/circt@0.3.0-alpha.1`.
 
 ```sh
-npm install @circt/circt@0.3.0-alpha.1
+npm install @circt/circt
 node
 ```
 
