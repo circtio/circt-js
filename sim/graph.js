@@ -176,13 +176,16 @@ export class GraphSession {
     return this;
   }
   readRegister(path) {
+    this.#settle();
     return word(this.#call({ op: 'read_register', path }));
   }
   writeRegister(path, value) {
+    this.#settle();
     this.#call({ op: 'write_register', path, value: encodeWord(value) });
     return this;
   }
   readMemory(path, offset = 0, length = 1) {
+    this.#settle();
     return this.#call({
       op: 'read_memory',
       path,
@@ -191,6 +194,7 @@ export class GraphSession {
     }).map(word);
   }
   writeMemory(path, values, offset = 0) {
+    this.#settle();
     this.#call({
       op: 'write_memory',
       path,

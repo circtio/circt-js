@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
 import { graphLibrary } from '@circt/core/native';
-import { defineModule, elaborate, openGraph, bool, clock, sint, uint, vec, exportGraph } from '@circt/circt';
+import {
+  defineModule,
+  elaborate,
+  openGraph,
+  asyncReset,
+  bool,
+  clock,
+  sint,
+  uint,
+  vec,
+  exportGraph,
+} from '@circt/circt';
 import { Counter, Nested, RAM, Register, SignedWide, Widths } from './generators.mjs';
 
 function withGraph(t, definition, parameters, options) {
@@ -29,6 +40,39 @@ test('independent native sessions, clock edges, register access and snapshots', 
   assert.equal(b.peek('q'), 165n);
   assert.equal(a.reset().peek('q'), 165n);
   assert.throws(() => withGraph(t, Counter).restore(state));
+});
+
+test('register access settles a pending async reset without consuming a clock edge', (t) => {
+  const Async = defineModule('Async', (m) => {
+    const domain = m.clocked(asyncReset());
+    const d = m.input('d', 8);
+    const value = m.reg('value', 8, { ...domain, init: 19 });
+    value.connect(d);
+    m.output('q', 8, value);
+  });
+  const sim = withGraph(t, Async);
+  sim.writeRegister('value', 22).poke('reset', 1);
+  assert.equal(sim.readRegister('value'), 19n);
+  sim.poke('reset', 0).poke('clock', 1).poke('d', 8);
+  assert.equal(sim.writeRegister('value', 3).peek('q'), 3n);
+  assert.equal(sim.commit().readRegister('value'), 8n);
+});
+
+test('memory writes use the current enable of an asynchronous reset driven from RAM', (t) => {
+  const MemoryReset = defineModule('MemoryReset', (m) => {
+    const clk = m.input('clk', clock());
+    const enable = m.input('enable', bool());
+    const bank = m.memory('bank', 1, { clock: clk, depth: 2, initial: [0, 0] });
+    const reset = enable.and(bank.read(m.lit(0, 1))).asAsyncReset();
+    const q = m.reg('state', 8, { clock: clk, reset, init: 19, preset: 42 });
+    q.connect(q);
+    m.output('q', 8, q);
+  });
+  const sim = withGraph(t, MemoryReset);
+  sim.poke('enable', 1).evaluate();
+  sim.poke('enable', 0).writeMemory('bank', [1]);
+  assert.equal(sim.peek('q'), 42n);
+  assert.equal(sim.poke('enable', 1).peek('q'), 19n);
 });
 
 test('unknown words and explicit initialization survive reset', (t) => {

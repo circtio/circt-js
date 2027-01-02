@@ -35,7 +35,10 @@ export function exercise(counterGraph) {
 * `run({ inputs, outputs, commit })` returns named samples.
   `vectors` accepts an array of runs and `batch` accepts named columns
   with dense rows. Both reduce calls across the native interface.
-* `readMemory` and `writeMemory` inspect and load banks. `reset()` restores
+* `readRegister`, `writeRegister`, `readMemory` and `writeMemory` settle
+  staged inputs before accessing state. This applies an asynchronous
+  reset change without consuming a clock edge.
+* `reset()` restores
   the startup frame. It differs from pulsing a reset input. Use
   `snapshot()` and `restore()` on the same design to rewind.
 * Missing native libraries and unsupported graph operations raise errors.
