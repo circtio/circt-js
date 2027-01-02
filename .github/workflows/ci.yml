@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
           repository: circtio/circt-rb
-          ref: 75ed0d78a9eb57fb211ce569b1d27794013b27cc
+          ref: 38c82672aaa85f50885de43865051578b1234239
           path: circt-rb
       - uses: ruby/setup-ruby@v1
         if: matrix.node == 22
