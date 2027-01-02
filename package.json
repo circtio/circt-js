@@ -11,7 +11,7 @@
   "scripts": {
     "build:native": "node core/native/build.mjs",
     "build:graph": "node core/native/build.mjs --graph",
-    "test:graph": "node --test test/graph.mjs",
+    "test:graph": "node --test test/graph.mjs test/arithmetic.mjs",
     "test:parity": "node --test test/parity.mjs",
     "test": "node --test core/test.mjs core/test/*.mjs sim/test.mjs circt/test.mjs",
     "test:packed": "node test/packed.mjs"

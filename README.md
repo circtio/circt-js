@@ -97,6 +97,10 @@ npm run test:graph
 npm pack --workspaces --ignore-scripts
 ```
 
+The graph tests run without compiler tools. They compare 32 operations
+with JavaScript BigInt arithmetic across signed and unsigned widths from
+1 to 257 bits, including overflow, large shifts and zero divisors.
+
 To compare generators with Ruby, set `CIRCT_GRAPH_VECTORS` to the output
 file of `ruby --disable-gems ../circt-rb/test/graph_vectors.rb` and run
 `npm run test:parity`. Set `CIRCT_HOST_BIN` to the directory containing
