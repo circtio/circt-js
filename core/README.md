@@ -35,8 +35,9 @@ for structured banks with explicit read and write ports. See the
 are enabled by default. Pass `{ locations: false }` as the third argument
 to `elaborate` to omit them.
 
-For compilation, run `npm run build:native` from the SDK checkout and
-set `CIRCT_HOST_BIN` to the directory containing the matching
+The release archive bundles the bridge for Linux with glibc and macOS
+on x64 and Arm64. For a source build, run `npm run build:native` from
+the SDK checkout and set `CIRCT_HOST_BIN` to the directory containing the matching
 `libcirctio` and `circt-worker`. With the host and its pinned CIRCT
 dependencies installed, import `exportGraph` from `@circt/core`.
 `exportGraph(graph, 'system_verilog').text` emits SystemVerilog.

@@ -2,7 +2,7 @@ name: JavaScript SDK
 
 on:
   push:
-    branches: [main, codex/chisel-parity, codex/portable-graph]
+    branches: [main, codex/npm-board-packages, codex/chisel-parity, codex/portable-graph]
   pull_request:
   workflow_dispatch:
 
@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
           repository: circtio/circt-rb
-          ref: 38c82672aaa85f50885de43865051578b1234239
+          ref: 5e328edf1885a19404ce983bdbbce9b908333694
           path: circt-rb
       - uses: ruby/setup-ruby@v1
         if: matrix.node == 22

@@ -2,8 +2,11 @@
 
 ## Run a graph interactively
 
-Run `npm run build:graph` at the root of the SDK with the matching
-`circt-runtime` checkout alongside it. Use `openGraph(graph)` on a
+The npm release archives provide the Rust interpreter through
+`@circt/core` on Linux with glibc and macOS (x64 and Arm64).
+For a source build, run `npm run build:graph` at the root of the SDK
+with the matching `circt-runtime` checkout alongside it.
+Use `openGraph(graph)` on a
 construction graph from either the JavaScript or Ruby frontend. The
 interpreter runs synchronously in the calling Node thread with no CIRCT
 tools. Give a worker its own session for lengthy runs. Call `close()`

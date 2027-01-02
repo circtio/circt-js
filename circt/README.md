@@ -6,7 +6,7 @@ This independent SDK is part of [circtio](https://github.com/circtio).
 
 ## Run from source
 
-The preview uses the local npm workspaces. Save the example in the checkout root.
+The source build uses the local npm workspaces. Save the example in the checkout root.
 
 ```sh
 git clone --depth 1 https://github.com/circtio/circt-js.git
@@ -42,16 +42,13 @@ console.log(samples); // [{ name: 'sum', value: 42n }]
 
 ## Try a circuit in Node
 
-The graph preview runs from source. Use Node.js 20 or later on Linux or
-macOS with its development headers, a C compiler and stable Rust. The
-interpreter needs building once. Elaboration alone only needs Node.
+Use Node.js 20.6 or later. The `0.3.0-alpha.1` release archives include
+the Rust graph interpreter and Node-API bridge for Linux with glibc and
+macOS on x64 and Arm64. The interpreter runs without compiler tools.
+To start a session with this version from npm, run
 
 ```sh
-git clone -b codex/portable-graph https://github.com/circtio/circt-js.git
-git clone -b codex/portable-graph https://github.com/circtio/circt-runtime.git
-cd circt-js
-npm ci --offline --ignore-scripts
-npm run build:graph
+npm install @circt/circt@0.3.0-alpha.1
 node
 ```
 
@@ -75,6 +72,9 @@ dut.close()
 ```
 
 Simulation runs in-process without Ruby, CIRCT tools or a child process.
+For a source build, install the Node headers, a C compiler and stable Rust.
+Place `circt-runtime` beside `circt-js`. In `circt-js` run
+`npm ci --offline --ignore-scripts` and `npm run build:graph`.
 Set `CIRCT_RUNTIME_DIR` for a custom runtime checkout or
 `CIRCT_GRAPH_LIBRARY` for an existing interpreter library.
 Set `NODE_INCLUDE_DIR` if `node_api.h` is outside the Node installation.
@@ -96,3 +96,16 @@ For an individual client, use [@circt/core](https://github.com/circtio/circt-js/
 or [@circt/sim](https://github.com/circtio/circt-js/tree/main/sim).
 Try the [clocked counter](https://github.com/circtio/circt-js-examples)
 for a design with registers, reset and a clock.
+
+## Run a board
+
+Install `@circt/examples-cpu8` for one processor or `@circt/examples`
+for [all seven boards](https://github.com/circtio/circt-js-examples).
+Both packages depend on the same version of `@circt/circt`. The board
+harnesses use `openBoard(definition)` from `@circt/circt/board`.
+It drives inputs low and initializes empty storage to zero, using literal
+reset values for registers that have them. Use
+`openColdGraph(graph, { powerOn: { 'Timer.q': 250 } })` for a graph
+with a custom startup value. Explicit hardware presets take priority.
+These startup choices affect only the session. Use `openGraph` to keep
+unknown values.

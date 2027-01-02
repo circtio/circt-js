@@ -11,16 +11,19 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'circt-client-'));
 const run = (cmd, args, cwd = dir) => execFileSync(cmd, args, { cwd, encoding: 'utf8' });
 try {
-  // npm 10 and 11 return an array. npm 12 keys the entries by package name.
-  const packed = Object.values(
-    JSON.parse(
-      run(
-        'npm',
-        ['pack', '--workspaces', '--offline', '--ignore-scripts', '--json', '--pack-destination', dir],
-        root
-      )
-    )
-  );
+  // On release runners test the same files on every OS, without rebuilding.
+  const source = process.env.CIRCT_SDK_ARCHIVES;
+  const packed = source
+    ? JSON.parse(readFileSync(join(source, 'packages.json'), 'utf8'))
+    : Object.values(JSON.parse(run('npm', [
+        'pack', '--workspaces', '--offline', '--ignore-scripts', '--json', '--pack-destination', dir,
+      ], root)));
+  if (source) {
+    for (const { filename } of packed) {
+      assert.match(filename, /^circt-[a-z0-9.-]+\.tgz$/);
+      copyFileSync(join(source, filename), join(dir, filename));
+    }
+  }
   const archives = Object.fromEntries(packed.map((pkg) => [pkg.name, 'file:./' + pkg.filename]));
   const { ['@circt/circt']: sdk, ...overrides } = archives;
   assert.ok(sdk);
@@ -49,7 +52,7 @@ try {
   assert.ok(core.files.some((file) => file.path === 'native/bridge.c'));
   assert.ok(core.files.some((file) => file.path === 'dsl/index.d.ts'));
   const native = core.files.some((file) => /libcirct_graph_interpreter\.(so|dylib)$/.test(file.path));
-  if (process.env.CIRCT_REQUIRE_GRAPH === '1') assert.ok(native, 'missing native graph library in archive');
+  if (source || process.env.CIRCT_REQUIRE_GRAPH === '1') assert.ok(native, 'missing native graph library in archive');
   if (native) {
     // An installed interpreter must work without access to external tools,
     // sibling repositories or the build machine's library search paths.
@@ -73,6 +76,12 @@ try {
     assert.doesNotMatch(output, /Uncaught/);
     assert.match(output, /\b3n\r?\n/);
   }
+  if (!process.argv.includes('--graph-only')) checkCompiler(readme);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function checkCompiler(readme) {
   const example = readme.match(/```js\n([\s\S]*?)\n```/)[1];
   for (const [operand, expected] of [
     [40, 42n],
@@ -99,6 +108,4 @@ try {
     'consumer.mts',
   ]);
   console.log('Verified isolated npm installation, the adder and overflow, and TypeScript declarations.');
-} finally {
-  rmSync(dir, { recursive: true, force: true });
 }

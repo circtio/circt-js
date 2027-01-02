@@ -381,3 +381,25 @@ for (const how of ['exit', 'terminate']) {
     assert.equal(api.request(parent, { op: 'reset' }), null);
   });
 }
+
+test('board startup fills undriven state without changing the hardware or other sessions', async (t) => {
+  const { openBoard, openColdGraph } = await import('@circt/circt/board');
+  const Timer = defineModule('Timer', (m) => {
+    const { clock } = m.clocked();
+    const q = m.reg('q', uint(8), { clock });
+    q.connect(q.addWrap(1));
+    m.output('value', uint(8), q);
+  });
+  const graph = elaborate(Timer);
+  const before = JSON.stringify(graph);
+  const normal = openBoard(Timer);
+  const warm = openColdGraph(graph, { powerOn: { 'Timer.q': 250 } });
+  const preset = openBoard(Register);
+  t.after(() => [normal, warm, preset].forEach((s) => s.close()));
+  assert.equal(normal.peek('value'), 0n);
+  assert.equal(warm.peek('value'), 250n);
+  assert.equal(warm.step().peek('value'), 251n);
+  assert.equal(preset.peek('q'), 165n);
+  assert.equal(normal.peek('value'), 0n);
+  assert.equal(JSON.stringify(graph), before);
+});

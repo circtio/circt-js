@@ -1,6 +1,6 @@
 {
   "name": "@circt/core",
-  "version": "0.0.1-alpha.1",
+  "version": "0.3.0-alpha.1",
   "description": "Build typed hardware graphs in JavaScript and compile with CIRCT",
   "type": "module",
   "exports": {

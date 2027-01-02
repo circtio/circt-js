@@ -6,16 +6,13 @@ step it in Node and compile it through CIRCT. The DSL emits the same
 
 ## Try a circuit in Node
 
-The graph preview runs from source. Use Node.js 20 or later on Linux or
-macOS with its development headers, a C compiler and stable Rust. The
-interpreter needs building once. Elaboration alone only needs Node.
+Use Node.js 20.6 or later. The `0.3.0-alpha.1` release archives include
+the Rust graph interpreter and Node-API bridge for Linux with glibc and
+macOS on x64 and Arm64. The interpreter runs without compiler tools.
+To start a session with this version from npm, run
 
 ```sh
-git clone -b codex/portable-graph https://github.com/circtio/circt-js.git
-git clone -b codex/portable-graph https://github.com/circtio/circt-runtime.git
-cd circt-js
-npm ci --offline --ignore-scripts
-npm run build:graph
+npm install @circt/circt@0.3.0-alpha.1
 node
 ```
 
@@ -39,12 +36,28 @@ dut.close()
 ```
 
 Simulation runs in-process without Ruby, CIRCT tools or a child process.
+For a source build, install the Node headers, a C compiler and stable Rust.
+Place `circt-runtime` beside `circt-js`. In `circt-js` run
+`npm ci --offline --ignore-scripts` and `npm run build:graph`.
 Set `CIRCT_RUNTIME_DIR` for a custom runtime checkout or
 `CIRCT_GRAPH_LIBRARY` for an existing interpreter library.
 Set `NODE_INCLUDE_DIR` if `node_api.h` is outside the Node installation.
 
 See [writing generators](core/README.md), [running graphs](sim/README.md)
-and [CPU and board examples](https://github.com/circtio/circt-js-examples/tree/codex/portable-graph).
+and [CPU and board examples](https://github.com/circtio/circt-js-examples).
+
+## Run a board
+
+Install `@circt/examples-cpu8` for one processor or `@circt/examples`
+for [all seven boards](https://github.com/circtio/circt-js-examples).
+Both packages depend on the same version of `@circt/circt`. The board
+harnesses use `openBoard(definition)` from `@circt/circt/board`.
+It drives inputs low and initializes empty storage to zero, using literal
+reset values for registers that have them. Use
+`openColdGraph(graph, { powerOn: { 'Timer.q': 250 } })` for a graph
+with a custom startup value. Explicit hardware presets take priority.
+These startup choices affect only the session. Use `openGraph` to keep
+unknown values.
 
 ## Compile and simulate MLIR
 
@@ -117,6 +130,12 @@ build and test the Node REPL with an empty tool path. A local archive
 only contains platforms built under `native/prebuilds`.
 
 ## Release order
+
+The [archives workflow](.github/workflows/archives.yml) builds each
+target from the pinned runtime, assembles one set of tarballs with
+`npm run pack:release` and runs that set on all four targets. Use
+the `npm-sdk` artifact from a passing run. A plain `npm pack` from a
+checkout can omit platforms.
 
 Keep the internal dependency versions exact. Publish `@circt/core` first,
 then `@circt/sim`, and finally `@circt/circt`. The root `@circt/js`

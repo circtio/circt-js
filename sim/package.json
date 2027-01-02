@@ -1,6 +1,6 @@
 {
   "name": "@circt/sim",
-  "version": "0.0.1-alpha.1",
+  "version": "0.3.0-alpha.1",
   "description": "Step hardware graphs in Node.js or run MLIR testbenches with CIRCT Arcilator",
   "type": "module",
   "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
@@ -8,7 +8,7 @@
   "files": ["index.js", "index.d.ts", "graph.js", "graph.d.ts", "LICENSE", "README.md", "register.mlir"],
   "scripts": { "test": "node --test test.mjs" },
   "engines": { "node": ">=20" },
-  "dependencies": { "@circt/core": "0.0.1-alpha.1" },
+  "dependencies": { "@circt/core": "0.3.0-alpha.1" },
   "homepage": "https://github.com/circtio/circt-js/tree/main/sim",
   "repository": { "type": "git", "url": "git+https://github.com/circtio/circt-js.git", "directory": "sim" },
   "bugs": { "url": "https://github.com/circtio/circt-js/issues" },

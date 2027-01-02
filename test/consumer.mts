@@ -1,3 +1,4 @@
+import { openBoard, openColdGraph } from '@circt/circt/board';
 import {
   defineModule,
   elaborate,
@@ -58,3 +59,5 @@ const observed: bigint | null = session
 elaborate(adder, { bits: 4 });
 // @ts-expect-error Wide drives use BigInt or decimal text.
 session.poke('a', '1.5');
+using board = openBoard(adder);
+using cold = openColdGraph(design, { powerOn: { 'Adder.sum': 0n } });
