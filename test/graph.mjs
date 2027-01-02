@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
 import { graphLibrary } from '@circt/core/native';
@@ -360,3 +361,23 @@ test('worker isolates own their sessions', async () => {
   );
   assert.deepEqual(results, [17n, 34n]);
 });
+
+for (const how of ['exit', 'terminate']) {
+  test(`worker ${how} releases its remaining sessions and leaves the parent live`, async (t) => {
+    const api = graphLibrary();
+    const parent = BigInt(api.request(0n, { op: 'open', graph: elaborate(Register) }));
+    t.after(() => api.release(parent));
+    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: how });
+    const exited = once(worker, 'exit');
+    const [ids] = await once(worker, 'message');
+    t.after(() => ids.forEach((id) => api.release(id)));
+    if (how === 'terminate') await worker.terminate();
+    const [code] = await exited;
+    if (how === 'exit') assert.equal(code, 0);
+    for (const id of ids) {
+      assert.throws(() => api.request(id, { op: 'reset' }), /closed/);
+      assert.equal(api.release(id), false);
+    }
+    assert.equal(api.request(parent, { op: 'reset' }), null);
+  });
+}

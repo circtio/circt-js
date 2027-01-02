@@ -6,7 +6,10 @@ Run `npm run build:graph` at the root of the SDK with the matching
 `circt-runtime` checkout alongside it. Use `openGraph(graph)` on a
 construction graph from either the JavaScript or Ruby frontend. The
 interpreter runs synchronously in the calling Node thread with no CIRCT
-tools. Give a worker its own session for lengthy runs.
+tools. Give a worker its own session for lengthy runs. Call `close()`
+when finished so the simulation is released immediately. The native
+binding also cleans up outstanding sessions when the worker exits or
+is terminated. Other workers and the parent keep their own sessions.
 
 ```js
 import { openGraph } from '@circt/sim';

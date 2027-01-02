@@ -1,9 +1,5 @@
 import { graphLibrary } from '@circt/core/native';
 
-// Keep native libraries alive until all sessions using them are released.
-// close() is deterministic. The finalizer also protects a long-lived REPL.
-const finalize = new FinalizationRegistry(({ api, id }) => api.release(id));
-
 function encodeWord(value) {
   if (value === null) return null;
   if (typeof value === 'boolean') return value ? '1' : '0';
@@ -48,7 +44,6 @@ export class GraphSession {
     this.#id = BigInt(
       this.#api.request(0n, { op: 'open', graph, registers: encode(registers), memories: encode(memories) })
     );
-    finalize.register(this, { api: this.#api, id: this.#id }, this);
   }
 
   get closed() {
@@ -58,7 +53,6 @@ export class GraphSession {
   close() {
     if (!this.closed) {
       this.#api.release(this.#id);
-      finalize.unregister(this);
       this.#id = 0n;
       this.#pending = this.#description = this.#api = undefined;
     }

@@ -7,6 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct session {
+    uint64_t id;
+    struct session *next;
+} session;
+
 typedef struct {
     void *module;
     uint32_t (*version)(void);
@@ -14,6 +19,8 @@ typedef struct {
     uint64_t (*create)(const uint8_t *, size_t);
     uint64_t (*host_call)(uint64_t, const uint8_t *, size_t, const uint8_t *, size_t);
     uint64_t (*graph_call)(uint64_t, const uint8_t *, size_t);
+    uint64_t (*opened)(uint64_t);
+    session *sessions;
     int32_t (*status)(uint64_t);
     size_t (*size)(uint64_t);
     size_t (*copy)(uint64_t, uint8_t *, size_t);
@@ -31,6 +38,14 @@ static void close_library(napi_env env, void *data, void *hint) {
     (void)env;
     (void)hint;
     library *lib = data;
+    // Workers can stop without running JS finalizers. Drain only the
+    // sessions opened by this external, before unloading its library.
+    while (lib->sessions) {
+        session *head = lib->sessions;
+        lib->sessions = head->next;
+        lib->release(head->id);
+        free(head);
+    }
     if (lib->context) lib->release(lib->context);
     if (lib->module) dlclose(lib->module);
     free(lib);
@@ -97,6 +112,7 @@ static napi_value load(napi_env env, napi_callback_info info) {
         LOAD(version, "circt_graph_abi_version");
         if (lib->version() != 1) goto failed;
         LOAD(graph_call, "circt_graph_request");
+        LOAD(opened, "circt_graph_result_session");
         LOAD(size, "circt_graph_result_size");
         LOAD(copy, "circt_graph_result_copy");
         LOAD(release, "circt_graph_release");
@@ -121,26 +137,36 @@ static napi_value request(napi_env env, napi_callback_info info) {
         !buffer(env, args[2], &data, &size)) return fail(env, "invalid native request");
     library *lib = get_library(env, args[0]);
     if (!lib) return fail(env, "expected a live library handle");
-    uint64_t id;
+    uint64_t id, target = 0;
     if (lib->context) {
         uint8_t *op;
         size_t len;
         if (!buffer(env, args[1], &op, &len)) return fail(env, "expected a compiler operation");
         id = lib->host_call(lib->context, op, len, data, size);
     } else {
-        uint64_t session;
         bool exact;
-        if (napi_get_value_bigint_uint64(env, args[1], &session, &exact) != napi_ok || !exact)
+        if (napi_get_value_bigint_uint64(env, args[1], &target, &exact) != napi_ok || !exact)
             return fail(env, "invalid graph session handle");
-        id = lib->graph_call(session, data, size);
+        id = lib->graph_call(target, data, size);
     }
     if (!id) return fail(env, "native request rejected");
+    const uint64_t opened = lib->opened && !target ? lib->opened(id) : 0;
     const int32_t status = lib->status ? lib->status(id) : 0;
     const size_t n = lib->size(id);
     void *output = NULL;
     bool ok = napi_create_buffer(env, n, &output, &result) == napi_ok &&
               (!n || lib->copy(id, output, n) == n);
     lib->release(id);
+    if (opened) {
+        session *entry = ok ? malloc(sizeof(*entry)) : NULL;
+        if (!entry) {
+            lib->release(opened);
+            return fail(env, ok ? "allocation failed" : "could not read native response");
+        }
+        entry->id = opened;
+        entry->next = lib->sessions;
+        lib->sessions = entry;
+    }
     if (!ok) return fail(env, "could not read native response");
     if (status) {
         napi_value message, exception;
@@ -156,14 +182,23 @@ static napi_value request(napi_env env, napi_callback_info info) {
 static napi_value release(napi_env env, napi_callback_info info) {
     napi_value args[2], ok;
     size_t argc = 2;
-    uint64_t session;
+    uint64_t id;
     bool exact;
     if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 2 ||
-        napi_get_value_bigint_uint64(env, args[1], &session, &exact) != napi_ok || !exact)
+        napi_get_value_bigint_uint64(env, args[1], &id, &exact) != napi_ok || !exact)
         return fail(env, "invalid graph session handle");
     library *lib = get_library(env, args[0]);
     if (!lib || lib->context) return fail(env, "expected a graph library handle");
-    if (napi_get_boolean(env, lib->release(session) == 0, &ok) != napi_ok) return NULL;
+    session **link = &lib->sessions;
+    while (*link && (*link)->id != id) link = &(*link)->next;
+    bool released = false;
+    if (*link) {
+        session *entry = *link;
+        *link = entry->next;
+        free(entry);
+        released = lib->release(id) == 0;
+    }
+    if (napi_get_boolean(env, released, &ok) != napi_ok) return NULL;
     return ok;
 }
 
