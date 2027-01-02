@@ -42,6 +42,21 @@ dependencies installed, import `exportGraph` from `@circt/core`.
 `exportGraph(graph, 'system_verilog').text` emits SystemVerilog.
 Targets include `firrtl`, `firrtl_mlir` and `hw_mlir`.
 
+## Instrument or specialize a design
+
+`m.probe('tap', value)` creates a read-only probe at module scope.
+Use `m.readProbe(tap)` to sample it. Group optional checks with
+`m.layer('Debug', () => { ... })`. Nested layers use dotted names.
+The third argument of `elaborate` accepts `{ layers: ['Debug.Trace'] }`
+to keep a selected subtree and its parents. Omit the option to include
+every layer or pass an empty array to elide the checks.
+
+`m.instanceChoice('unit', 'Mode', Base, { Fast, Small })` declares late
+binding between compatible module generators. The interpreter uses
+`Base` when the choice remains open. To resolve it during elaboration
+pass `{ choices: { Mode: 'Fast' } }`. Referencing an unknown option, case
+or layer raises an error.
+
 ## Verify MLIR
 
 Verify hardware MLIR in JavaScript or TypeScript and save bytecode. This module

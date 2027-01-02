@@ -158,6 +158,11 @@ export class GraphSession {
     this.#settle();
     return this.#call({ op: 'batch', inputs, outputs, rows: data, commit }).map((row) => row.map(word));
   }
+  // Reading the queue must not evaluate a pending poke or change the clock.
+  events() {
+    return this.#call({ op: 'events' }).map((event) => ({ ...event, args: event.args.map(word) }));
+  }
+
   snapshot() {
     this.#settle();
     return this.#call({ op: 'snapshot' });

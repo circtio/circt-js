@@ -1,13 +1,30 @@
 /// <reference lib="esnext.disposable" />
-import type { ConstructionGraph, Integer } from '@circt/core/dsl';
+import type { ConstructionGraph, Integer, SourceLocation, VerificationKind } from '@circt/core/dsl';
 
 /** Unknown bits are returned as null. Numeric results are lossless. */
 export type Sample = bigint | null;
+export interface VerificationEvent {
+  kind: Exclude<VerificationKind, 'flush'>;
+  path: string;
+  name: string;
+  message: string;
+  args: Sample[];
+  code: number;
+  loc: SourceLocation | null;
+}
 export type Drive = Integer | null;
 export type Drives = Record<string, Drive>;
 export type Samples = Record<string, Sample>;
-export interface GraphOptions { library?: string; registers?: Drives; memories?: Drives }
-export interface GraphVector { inputs?: Drives; outputs?: readonly string[]; commit?: boolean }
+export interface GraphOptions {
+  library?: string;
+  registers?: Drives;
+  memories?: Drives;
+}
+export interface GraphVector {
+  inputs?: Drives;
+  outputs?: readonly string[];
+  commit?: boolean;
+}
 export interface GraphBatch {
   inputs: readonly string[];
   outputs?: readonly string[];
@@ -45,6 +62,8 @@ export class GraphSession implements Disposable {
   run(vector?: GraphVector): Samples;
   vectors(vectors: readonly GraphVector[]): Samples[];
   batch(batch: GraphBatch): Sample[][];
+  /** Drain the ordered verification events captured on committed edges. */
+  events(): VerificationEvent[];
   snapshot(): string;
   restore(snapshot: string): this;
   reset(): this;

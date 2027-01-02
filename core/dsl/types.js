@@ -90,6 +90,8 @@ export function widthOf(type) {
     case 'sint':
     case 'analog':
       return type.width;
+    case 'probe':
+      return widthOf(type.element);
     case 'vec': {
       const width = widthOf(type.element);
       return width == null ? undefined : type.length * width;

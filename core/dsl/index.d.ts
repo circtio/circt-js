@@ -3,6 +3,7 @@ export type HardwareType =
   | { readonly kind: 'uint' | 'sint' | 'analog'; readonly width?: number }
   | { readonly kind: 'bool' | 'clock' | 'reset' | 'async_reset' }
   | { readonly kind: 'vec'; readonly length: number; readonly element: HardwareType }
+  | { readonly kind: 'probe'; readonly element: HardwareType; readonly writable: false }
   | { readonly kind: 'bundle'; readonly fields: readonly Field[] };
 export type TypeLike = HardwareType | number;
 export interface Field {
@@ -55,6 +56,8 @@ export interface ConstructionGraph {
 export interface ElaborationOptions {
   top?: string;
   locations?: boolean;
+  layers?: readonly string[];
+  choices?: Readonly<Record<string, string>>;
 }
 declare const definition: unique symbol;
 export interface ModuleDefinition<P extends object = Record<string, never>> {
@@ -178,6 +181,16 @@ export class ModuleBuilder {
   wire(name: string, type: TypeLike, value?: Data): Value;
   node(name: string, source: Data): Value;
   instance<P extends object>(name: string, definition: ModuleDefinition<P>, params?: Partial<P>): Value;
+  instanceChoice<P extends object>(
+    name: string,
+    option: string,
+    base: ModuleDefinition<P>,
+    alternatives: Readonly<Record<string, ModuleDefinition<P>>>,
+    params?: Partial<P>
+  ): Value;
+  probe(name: string, value: Value): Value;
+  readProbe(reference: Value): Value;
+  layer(name: string, generate: () => void, options?: { style?: 'inline' | 'bind' }): void;
   reg(name: string, type: TypeLike, options: RegisterOptions): Value;
   memory(name: string, element: TypeLike, options: MemoryOptions): Memory;
   dontTouch(value: Value): Value;

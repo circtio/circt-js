@@ -122,11 +122,21 @@ function keyFor(params) {
 
 export function elaborate(definition, parameters = {}, options = {}) {
   if (definition?.[nameTag] !== true) throw new TypeError('expected a module generator');
+  if (
+    options.layers != null &&
+    (!Array.isArray(options.layers) || options.layers.some((p) => typeof p !== 'string'))
+  )
+    throw new TypeError('expected an array of layer names');
+  if (options.choices != null && (typeof options.choices !== 'object' || Array.isArray(options.choices)))
+    throw new TypeError('expected named choices');
   const top = identifier(options.top ?? definition.name);
   const used = new Set([top]),
     built = new Map(),
     modules = [],
     layers = new Map();
+  const enabled = options.layers == null ? undefined : Array.from(options.layers);
+  const selected = new Map(Object.entries(options.choices ?? {}));
+  const controls = { enabled, selected, available: new Set(), layers, options: new Set() };
   function build(def, overrides, root = false) {
     if (def?.[nameTag] !== true) throw new TypeError('expected a module generator');
     if (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides))
@@ -148,7 +158,7 @@ export function elaborate(definition, parameters = {}, options = {}) {
       for (let i = 1; used.has(name); ++i) name = def.name + '_' + i;
       used.add(name);
     }
-    const m = new ModuleBuilder(name, build, options.locations !== false, layers, root);
+    const m = new ModuleBuilder(name, build, options.locations !== false, controls, root);
     if (m.locations && def.loc) m.block.loc = def.loc;
     const result = def.generate(m, params);
     if (result && typeof result.then === 'function')
@@ -166,19 +176,25 @@ export function elaborate(definition, parameters = {}, options = {}) {
     return m.block;
   }
   build(definition, parameters, true);
+  for (const path of enabled ?? []) {
+    if (!controls.available.has(path)) throw new TypeError('unknown layer ' + path);
+  }
+  for (const option of selected.keys()) {
+    if (!controls.options.has(option)) throw new TypeError('unknown choice option ' + option);
+  }
   const graph = { format: 'circt.construction.v2', top, modules };
   if (layers.size) graph.layers = Array.from(layers, ([name, style]) => ({ name, style }));
   return graph;
 }
 
 export class ModuleBuilder {
-  constructor(name, build, locations, layers, isTop) {
+  constructor(name, build, locations, controls, isTop) {
     this.block = { name, public: true, external: null, objects: [], annotations: [], items: [], body: [] };
     this.body = this.block.body;
     this.build = build;
     this.locations = locations;
     this.isTop = isTop;
-    this.layers = layers;
+    this.controls = controls;
     this.values = [];
     this.names = new Set();
     this.closed = false;
@@ -271,6 +287,39 @@ export class ModuleBuilder {
       .map((x) => ({ name: x.name, type: x.type, flip: x.op === 'input' }));
     return this.declare({ op: 'instance', name, module: child.name }, { kind: 'bundle', fields }, 'source');
   }
+  instanceChoice(name, option, base, alternatives, params = {}) {
+    identifier(option);
+    const { options, selected } = this.controls;
+    options.add(option);
+    const names = Object.keys(alternatives);
+    if (!names.length) throw new TypeError('supply at least one choice for ' + option);
+    for (const key of names) identifier(key);
+    if (selected.has(option)) {
+      const key = selected.get(option);
+      if (!names.includes(key)) throw new TypeError('unknown choice ' + option + '.' + key);
+      return this.instance(name, alternatives[key], params);
+    }
+    const unit = this.instance(name, base, params);
+    const choices = Object.fromEntries(names.map((key) => [key, this.build(alternatives[key], params).name]));
+    Object.assign(this.block.items[unit.id], { op: 'choice', option, choices });
+    return unit;
+  }
+
+  probe(name, value) {
+    if (this.body !== this.block.body) throw new TypeError('define a probe at module scope');
+    const src = this.value(value);
+    const type = Object.freeze({ kind: 'probe', element: src.type, writable: false });
+    const tap = this.wire(name, type);
+    const ref = this.append({ op: 'probe', arg: src.id, writable: false }, type);
+    this.record({ op: 'define', dst: tap.id, src: ref.id }, this.body);
+    return tap;
+  }
+  readProbe(reference) {
+    const tap = this.value(reference);
+    if (tap.type.kind !== 'probe') throw new TypeError('expected a probe reference');
+    return this.append({ op: 'read_probe', arg: tap.id }, tap.type.element);
+  }
+
   reg(name, type, { clock, reset, init, preset } = {}) {
     type = asType(type);
     const item = { op: 'reg', name, type, clock: this.clockValue(clock).id };
@@ -396,6 +445,25 @@ export class ModuleBuilder {
     const statement = { op: 'when', cond: this.condition(test).id, then: this.statements(then) };
     statement.otherwise = otherwise ? this.statements(otherwise) : [];
     this.record(statement, this.body);
+  }
+  layer(name, generate, { style = 'inline' } = {}) {
+    identifier(name);
+    if (!['inline', 'bind'].includes(style)) throw new TypeError('invalid layer style ' + style);
+    const { layers, available, enabled } = this.controls;
+    const parent = this.activeLayer;
+    const path = parent ? parent + '.' + name : name;
+    available.add(path);
+    if (enabled && !enabled.some((p) => p === path || p.startsWith(path + '.') || path.startsWith(p + '.')))
+      return;
+    if (layers.has(path) && layers.get(path) !== style) throw new TypeError('conflicting layer ' + path);
+    layers.set(path, style);
+    this.activeLayer = path;
+    try {
+      const body = this.statements(generate);
+      if (body.length) this.record({ op: 'layer', name, body }, this.body);
+    } finally {
+      this.activeLayer = parent;
+    }
   }
   verify(kind, name, { clock, predicate, enable = true, message = '', args = [], code = 0 }) {
     identifier(name);

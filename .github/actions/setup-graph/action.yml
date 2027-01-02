@@ -14,7 +14,7 @@ runs:
       with:
         persist-credentials: false
         repository: circtio/circt-runtime
-        ref: c78e6c67b3e48e0ddd0753ca3468896e60aea566
+        ref: b9f66bd345beefdc615740096df7ac3854e6f70a
         path: circt-runtime
     - uses: dtolnay/rust-toolchain@stable
     - name: Compile the Node-API bridge and standalone Rust interpreter

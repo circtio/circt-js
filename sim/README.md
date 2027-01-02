@@ -42,6 +42,17 @@ export function exercise(counterGraph) {
   Use an explicit host model for software devices. The standalone
   interpreter does not execute arbitrary JavaScript callbacks.
 
+### Verify a running design
+
+Use `m.verify('assert', 'valid', { clock, predicate: ok })` in a generator.
+After stepping, call `dut.events()` to drain verification events in order.
+An enabled rising edge samples the values before the registers update.
+Failed assertions and assumptions, successful coverage hits, print arguments
+and stop codes are reported with the check's path and source location.
+The caller decides when to end the run. Snapshots preserve the queue and
+reset clears it. Drain regularly during long runs. An edge that would
+exceed 4,096 records or 8 MiB of pending messages raises an error.
+
 ## Run an MLIR testbench
 
 Run a trusted MLIR testbench using the native Arcilator JIT from Node.js.

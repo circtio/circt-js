@@ -132,6 +132,110 @@ test('aggregate and child signal names are introspectable', (t) => {
   assert.equal(pair.readRegister('left.saved'), 10n);
 });
 
+test('verification samples pre-edge words and preserves pending events across a rewind', (t) => {
+  const Watch = defineModule('Watch', (m) => {
+    const clk = m.input('clock', clock());
+    const ok = m.input('ok');
+    const count = m.reg('count', 129, { clock: clk, preset: 1n << 100n });
+    count.connect(count.addWrap(1));
+    m.output('observed', 129, count);
+    m.at('watch.mjs', 17, () => {
+      m.verify('assert', 'valid', { clock: clk, predicate: ok, message: 'expected valid' });
+      m.verify('assume', 'legal', { clock: clk, predicate: ok });
+      m.verify('cover', 'seen', { clock: clk, predicate: ok });
+      m.verify('printf', 'trace', { clock: clk, message: 'q=%d', args: [count] });
+      m.verify('stop', 'done', { clock: clk, enable: ok, code: 23 });
+    });
+  });
+  const checker = withGraph(t, Watch);
+  checker.poke('ok', false).evaluate();
+  assert.deepEqual(checker.events(), []);
+  checker.step();
+  const saved = checker.snapshot();
+  const lost = checker.events();
+  assert.deepEqual(
+    lost.map((event) => event.kind),
+    ['assert', 'assume', 'printf']
+  );
+  assert.deepEqual(lost[0], {
+    kind: 'assert',
+    path: 'valid',
+    name: 'valid',
+    message: 'expected valid',
+    args: [],
+    code: 0,
+    loc: ['watch.mjs', 17],
+  });
+  assert.deepEqual(lost[2].args, [1n << 100n]);
+  assert.deepEqual(checker.events(), []);
+  checker.poke('ok', true).step();
+  const hit = checker.events();
+  assert.deepEqual(
+    hit.map((event) => event.kind),
+    ['cover', 'printf', 'stop']
+  );
+  assert.deepEqual(hit[1].args, [(1n << 100n) + 1n]);
+  assert.equal(hit[2].code, 23);
+  assert.deepEqual(checker.restore(saved).events(), lost);
+  assert.deepEqual(checker.step().reset().events(), []);
+  if (process.env.CIRCT_HOST_BIN) {
+    assert.match(exportGraph(elaborate(Watch), 'firrtl').text, /assert\(/);
+  }
+});
+
+test('debug layers, read-only probes and interchangeable instances share the graph', (t) => {
+  const cell = (name, invert) =>
+    defineModule(name, (m) => {
+      const d = m.input('d', uint(8));
+      m.output('y', uint(8), invert ? d.not() : d);
+    });
+  const pass = cell('Pass', false);
+  const invert = cell('Invert', true);
+  const Observe = defineModule('Observe', (m) => {
+    const clk = m.input('clock', clock());
+    const data = m.input('data', uint(8));
+    const unit = m.instanceChoice('unit', 'Mode', pass, { Plain: pass, Invert: invert });
+    unit.field('d').connect(data);
+    const y = unit.field('y');
+    const tap = m.probe('tap', y);
+    m.output('result', uint(8), m.readProbe(tap));
+    m.layer('Debug', () => {
+      m.layer('Trace', () => m.verify('printf', 'watch', { clock: clk, message: 'y=%d', args: [y] }));
+    });
+  });
+  function sample(opts) {
+    const graph = elaborate(Observe, {}, opts);
+    const dut = openGraph(graph);
+    t.after(() => dut.close());
+    const result = dut.poke('data', 0x2a).step().peek('result');
+    return { graph, result, events: dut.events() };
+  }
+  const plain = sample({ layers: [] });
+  assert.equal(plain.result, 42n);
+  assert.deepEqual(plain.events, []);
+  assert.equal(plain.graph.layers, undefined);
+  assert.ok(plain.graph.modules.at(-1).items.some((x) => x.op === 'choice'));
+  const debug = sample({ layers: ['Debug.Trace'], choices: { Mode: 'Invert' } });
+  assert.equal(debug.result, 213n);
+  assert.deepEqual(
+    debug.events.map((e) => e.args),
+    [[213n]]
+  );
+  assert.deepEqual(
+    debug.graph.layers.map((l) => l.name),
+    ['Debug', 'Debug.Trace']
+  );
+  assert.throws(() => elaborate(Observe, {}, { layers: ['Dbg'] }), /unknown layer/i);
+  assert.throws(() => elaborate(Observe, {}, { choices: { Mode: 'Unknown' } }), /unknown choice/i);
+  if (process.env.CIRCT_HOST_BIN) {
+    assert.match(exportGraph(plain.graph, 'firrtl').text, /instchoice/);
+    const text = exportGraph(debug.graph, 'firrtl').text;
+    assert.match(text, /layerblock Debug/);
+    assert.match(text, /define tap/);
+    assert.match(exportGraph(debug.graph, 'hw_mlir').text, /hw\.module @Observe/);
+  }
+});
+
 test('masked aggregate banks preserve untouched lanes', (t) => {
   const Masked = defineModule('Masked', (m) => {
     const clk = m.input('clock', clock());
