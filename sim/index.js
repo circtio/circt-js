@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+export { openGraph, GraphSession } from './graph.js';
 import { compileMLIR, RELEASE } from '@circt/core';
 
 function run(args, bytes, timeout) {

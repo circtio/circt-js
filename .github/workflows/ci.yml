@@ -2,7 +2,7 @@ name: JavaScript SDK
 
 on:
   push:
-    branches: [main, codex/chisel-parity]
+    branches: [main, codex/chisel-parity, codex/portable-graph]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +36,29 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-save --no-audit --no-fund npm@${{ matrix.npm }} typescript@5.9.3
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --offline
+      - uses: ./.github/actions/setup-graph
+        with:
+          compiler: ${{ matrix.node == 22 }}
       - run: npm test
+      - run: npm run test:graph
       - name: Test a standalone JavaScript and TypeScript installation
+        env:
+          CIRCT_REQUIRE_GRAPH: '1'
         run: npm run test:packed
+      - uses: actions/checkout@v4
+        if: matrix.node == 22
+        with:
+          persist-credentials: false
+          repository: circtio/circt-rb
+          ref: 7296cafe87980fbc4f1d8f4011b9c78000dd6043
+          path: circt-rb
+      - uses: ruby/setup-ruby@v1
+        if: matrix.node == 22
+        with:
+          ruby-version: '3.3'
+      - name: Compare independently built graphs, replay Ruby vectors and compile with the host
+        if: matrix.node == 22
+        run: |
+          export CIRCT_GRAPH_VECTORS="$RUNNER_TEMP/vectors.json"
+          ruby --disable-gems circt-rb/test/graph_vectors.rb > "$CIRCT_GRAPH_VECTORS"
+          npm run test:parity

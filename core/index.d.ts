@@ -1,3 +1,5 @@
+export { requestHost, exportGraph, type HostOptions, type ExportResult, type ExportTarget } from './native/index.js';
+export * from './dsl/index.js';
 /** Pinned upstream toolchain release. */
 export declare const RELEASE: string;
 /** Rejected input, with the diagnostic from circt-opt. */

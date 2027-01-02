@@ -1,3 +1,4 @@
+export * from './graph.js';
 export interface SimulationOptions {
   /** Simple no-argument MLIR function name, default main. */
   entry?: string;

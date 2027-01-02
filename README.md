@@ -1,18 +1,54 @@
 # CIRCT JavaScript SDK
 
-Use [`@circt/circt`](circt) to verify hardware MLIR, compile it to bytecode
-and simulate testbenches in Node.js. One dependency supplies the compiler
-and simulator. Both packages are also available individually.
+Use [`@circt/circt`](circt) to build hardware in JavaScript or TypeScript,
+step it in Node and compile it through CIRCT. The DSL emits the same
+`circt.construction.v2` graphs as Ruby. Both clients use the Rust interpreter.
 
-Use Node.js 20 or later with the [native CIRCT tools](#test-the-sdk).
-The preview runs from source. Install the workspace links and save the
-example below in the checkout root.
+## Try a circuit in Node
+
+The graph preview runs from source. Use Node.js 20 or later on Linux or
+macOS with its development headers, a C compiler and stable Rust. The
+interpreter needs building once. Elaboration alone only needs Node.
 
 ```sh
-git clone --depth 1 https://github.com/circtio/circt-js.git
+git clone -b codex/portable-graph https://github.com/circtio/circt-js.git
+git clone -b codex/portable-graph https://github.com/circtio/circt-runtime.git
 cd circt-js
 npm ci --offline --ignore-scripts
+npm run build:graph
+node
 ```
+
+Enter the import first and wait for the prompt before pasting the rest.
+You can also save this as `counter.mjs` and run `node counter.mjs`.
+The reset loads zero, then the four-bit counter wraps after sixteen pulses.
+
+```js
+const { defineModule, elaborate, openGraph, uint } = await import('@circt/circt')
+const Counter = defineModule('Counter', { bits: 8 }, (m, { bits }) => {
+  const { clock, reset } = m.clocked()
+  const q = m.reg('count', uint(bits), { clock, reset, init: 0 })
+  q.connect(q.addWrap(1))
+  m.output('out', uint(bits), q)
+})
+const dut = openGraph(elaborate(Counter, { bits: 4 }))
+dut.poke('reset', true).step()
+dut.poke('reset', false).step(19)
+console.log(dut.peek('out')) // 3n
+dut.close()
+```
+
+Simulation runs in-process without Ruby, CIRCT tools or a child process.
+Set `CIRCT_RUNTIME_DIR` for a custom runtime checkout or
+`CIRCT_GRAPH_LIBRARY` for an existing interpreter library.
+Set `NODE_INCLUDE_DIR` if `node_api.h` is outside the Node installation.
+
+See [writing generators](core/README.md), [running graphs](sim/README.md)
+and [CPU and board examples](https://github.com/circtio/circt-js-examples/tree/codex/portable-graph).
+
+## Compile and simulate MLIR
+
+Install the [CIRCT tools](#test-the-sdk) to use a preexisting MLIR module.
 
 Save this as `sum.mjs` and run `node sum.mjs`.
 
@@ -37,6 +73,9 @@ Simulation runs native code. Run only trusted designs.
 | Package | Public API | External tools |
 | --- | --- | --- |
 | [@circt/circt](circt) | All exports from both packages below | Depends on the operations used |
+| [@circt/core/dsl](core/dsl) | `defineModule`, `elaborate`, types and expressions | None |
+| [@circt/core](core) | `exportGraph`, `requestHost` | Node bridge and compiler host |
+| [@circt/sim](sim) | `openGraph`, `GraphSession` | Node bridge and Rust interpreter |
 | [@circt/core](core) | `verify`, `compileMLIR`, `InvalidModule`, `RELEASE` | `circt-opt` |
 | [@circt/sim](sim) | `simulate`, `SimulationOptions` and `SimulationResult` types | `circt-opt` and `arcilator` |
 
@@ -50,20 +89,28 @@ renderer and examples have separate repositories.
 Use Node.js 20.6 or later. Add the [firtool-1.162.0 distribution](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)
 to `PATH` so both `circt-opt` and `arcilator` resolve to that release.
 With the shared Linux distribution, put its `lib` directory on
-`LD_LIBRARY_PATH`. The SDK needs no other project checkouts.
+`LD_LIBRARY_PATH`. Run these commands after building the interpreter.
 
 ```sh
-git clone https://github.com/circtio/circt-js.git
-cd circt-js
-npm ci --offline --ignore-scripts
 npm test
+npm run test:graph
 npm pack --workspaces --ignore-scripts
 ```
+
+To compare generators with Ruby, set `CIRCT_GRAPH_VECTORS` to the output
+file of `ruby --disable-gems ../circt-rb/test/graph_vectors.rb` and run
+`npm run test:parity`. Set `CIRCT_HOST_BIN` to the directory containing
+`libcirctio` and `circt-worker` for FIRRTL, hardware MLIR and SystemVerilog
+compilation. CI pins the matching host and runtime in
+[`setup-graph`](.github/actions/setup-graph/action.yml).
 
 With TypeScript 5.9.3 on `PATH`, run `npm run test:packed`. It packages
 each workspace, installs the umbrella in an isolated project and resolves
 its dependencies from the local archives. It runs the documented addition
 and overflow examples and type-checks a consumer with NodeNext resolution.
+Use `CIRCT_REQUIRE_GRAPH=1 npm run test:packed` to require the native
+build and test the Node REPL with an empty tool path. A local archive
+only contains platforms built under `native/prebuilds`.
 
 ## Release order
 

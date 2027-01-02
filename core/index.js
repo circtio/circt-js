@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+export { requestHost, exportGraph } from './native/index.js';
+export * from './dsl/index.js';
 
 export const RELEASE = 'firtool-1.162.0';
 export class InvalidModule extends Error {}

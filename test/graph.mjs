@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Worker } from 'node:worker_threads';
+import { graphLibrary } from '@circt/core/native';
+import { defineModule, elaborate, openGraph, bool, clock, sint, uint, vec, exportGraph } from '@circt/circt';
+import { Counter, Nested, RAM, Register, SignedWide, Widths } from './generators.mjs';
+
+function withGraph(t, definition, parameters, options) {
+  const session = openGraph(elaborate(definition, parameters), options);
+  t.after(() => session.close());
+  return session;
+}
+
+test('independent native sessions, clock edges, register access and snapshots', (t) => {
+  const a = withGraph(t, Register);
+  const b = withGraph(t, Register);
+  assert.equal(a.peek('q'), 165n);
+  a.poke('reset', true).step().poke('reset', false);
+  assert.equal(a.peek('q'), 2n);
+  assert.equal(a.peek('clock'), 0n);
+  a.poke('d', 127).poke('clock', 1).evaluate();
+  assert.equal(a.peek('q'), 2n);
+  assert.equal(a.commit().readRegister('saved'), 127n);
+  const state = a.snapshot();
+  assert.equal(a.poke('d', 9).commit().peek('q'), 127n);
+  assert.equal(a.step().peek('q'), 9n);
+  assert.equal(a.writeRegister('saved', -2n).peek('q'), 254n);
+  assert.equal(a.restore(state).peek('q'), 127n);
+  assert.equal(b.peek('q'), 165n);
+  assert.equal(a.reset().peek('q'), 165n);
+  assert.throws(() => withGraph(t, Counter).restore(state));
+});
+
+test('unknown words and explicit initialization survive reset', (t) => {
+  const bank = withGraph(t, RAM, { initialized: false });
+  assert.deepEqual(bank.readMemory('bank', 0, 4), [null, null, null, null]);
+  bank.writeMemory('bank', Uint8Array.of(0, 1, 255), 1);
+  assert.deepEqual(bank.readMemory('bank', 0, 4), [null, 0n, 1n, 255n]);
+  assert.deepEqual(bank.run({ inputs: { address: 2 } }), { q: 1n });
+  const state = bank.snapshot();
+  bank.poke('address', 2).poke('write', 1).poke('data', 42).step();
+  assert.deepEqual(bank.readMemory('bank', 2), [42n]);
+  assert.equal(bank.restore(state).peek('q'), 1n);
+  bank.reset();
+  assert.equal(bank.peek('q'), null);
+  const initialized = withGraph(t, RAM, undefined, { memories: { bank: 42 } });
+  assert.equal(initialized.peek('q'), 42n);
+  assert.equal(initialized.writeMemory('bank', [1]).reset().peek('q'), 42n);
+  const counter = withGraph(t, Counter, undefined, { registers: { state: 8 } });
+  assert.equal(counter.poke('enable', 1).step(17).peek('count'), 9n);
+  assert.equal(counter.reset().peek('count'), 8n);
+});
+
+test('wide input remains exact in batches and signed results remain negative', (t) => {
+  const math = withGraph(t, Widths, { bits: 129 });
+  const max = (1n << 129n) - 1n;
+  assert.deepEqual(
+    math.batch({
+      inputs: ['a', 'b'],
+      outputs: ['wrapped', 'full'],
+      rows: [
+        [max, 1n],
+        ['1', true],
+        [0, false],
+      ],
+    }),
+    [
+      [0n, max + 1n],
+      [2n, 2n],
+      [0n, 0n],
+    ]
+  );
+  assert.deepEqual(
+    math.poke('a', 17).vectors([
+      { inputs: { b: 1 }, outputs: ['wrapped'] },
+      { inputs: { b: 2 }, outputs: ['full'] },
+    ]),
+    [{ wrapped: 18n }, { full: 19n }]
+  );
+  const signed = withGraph(t, SignedWide);
+  assert.equal(signed.run({ inputs: { lhs: -2, rhs: 1 }, outputs: ['sum'] }).sum, -1n);
+  assert.throws(() => math.poke('a', Number.MAX_SAFE_INTEGER + 1), /BigInt/);
+  assert.throws(() => math.poke('a', '4.5'), /BigInt/);
+  assert.throws(() => math.batch({ inputs: ['a'], rows: [[]] }), /row/);
+});
+
+test('signed literals, mixed products and deterministic zero divisors', (t) => {
+  const Arithmetic = defineModule('Arithmetic', (m) => {
+    const n = m.input('n', sint(8));
+    const d = m.input('d', sint(4));
+    const k = m.input('k', uint(4));
+    m.output('sum', sint(9), n.add(1));
+    m.output('small', bool(), n.lt(0));
+    m.output('bits_result', sint(8), n.or(1));
+    m.output('product', sint(12), n.mul(k));
+    m.output('quotient', sint(9), n.div(d));
+    m.output('remainder', sint(4), n.rem(d));
+    m.output('unsigned_remainder', uint(4), k.rem(3));
+  });
+  const s = withGraph(t, Arithmetic);
+  assert.deepEqual(s.run({ inputs: { n: -8, d: 3, k: 14 } }), {
+    sum: -7n,
+    small: 1n,
+    bits_result: -7n,
+    product: -112n,
+    quotient: -2n,
+    remainder: -2n,
+    unsigned_remainder: 2n,
+  });
+  assert.deepEqual(s.run({ inputs: { n: -128, d: 0, k: 15 } }), {
+    sum: -127n,
+    small: 1n,
+    bits_result: -127n,
+    product: -1920n,
+    quotient: 0n,
+    remainder: 0n,
+    unsigned_remainder: 0n,
+  });
+  assert.equal(s.run({ inputs: { d: -1 } }).quotient, 128n);
+  if (process.env.CIRCT_HOST_BIN) {
+    assert.match(exportGraph(elaborate(Arithmetic), 'system_verilog').text, /module Arithmetic/);
+  }
+});
+
+test('aggregate and child signal names are introspectable', (t) => {
+  const pair = withGraph(t, Nested);
+  const { signals } = pair.describe();
+  assert.ok(signals.some((s) => s.name === 'left.saved' && s.width === 8));
+  pair.poke('data.0', 10).poke('data.1', 20).step();
+  assert.equal(pair.peek('result.0'), 10n);
+  assert.equal(pair.peek('result.1'), 20n);
+  assert.equal(pair.readRegister('left.saved'), 10n);
+});
+
+test('masked aggregate banks preserve untouched lanes', (t) => {
+  const Masked = defineModule('Masked', (m) => {
+    const clk = m.input('clock', clock());
+    const mask = m.input('mask', vec(2, bool()));
+    const data = m.input('data', vec(2, uint(8)));
+    const ram = m.memory('words', data.type, {
+      depth: 2,
+      clock: clk,
+      initial: [
+        [3, 4],
+        [5, 6],
+      ],
+    });
+    ram.write(0, data, { mask });
+    m.output('result', data.type, ram.read(0));
+  });
+  const s = withGraph(t, Masked);
+  s.poke('mask.0', 1).poke('mask.1', 0).poke('data.0', 11).poke('data.1', 22).step();
+  assert.deepEqual(s.run(), { 'result.0': 11n, 'result.1': 4n });
+  s.poke('mask.0', 0).poke('mask.1', 1).step();
+  assert.deepEqual(s.run(), { 'result.0': 11n, 'result.1': 22n });
+});
+
+test('two simultaneous clocks sample pre-edge state', (t) => {
+  const Pair = defineModule('Pair', (m) => {
+    const a = m.reg('a', 8, { clock: m.input('a_clk', clock()), preset: 1 });
+    const b = m.reg('b', 8, { clock: m.input('b_clk', clock()), preset: 2 });
+    a.connect(b);
+    b.connect(a);
+    m.output('x', 8, a);
+    m.output('y', 8, b);
+  });
+  const s = withGraph(t, Pair);
+  s.step(1, ['a_clk', 'b_clk']);
+  assert.deepEqual(s.run(), { x: 2n, y: 1n });
+  assert.deepEqual(s.step(1, 'b_clk').run(), { x: 2n, y: 2n });
+});
+
+test('invalid requests never run foreign code and a closed handle stays closed', (t) => {
+  const s = withGraph(t, RAM);
+  assert.throws(() => s.peek('missing'));
+  assert.throws(() => s.poke('q', 1));
+  assert.throws(() => s.step(-1), /nonnegative/);
+  assert.throws(() => s.step(1, []), /at least one clock/);
+  assert.throws(() => s.readMemory('bank', 3, 2));
+  assert.throws(() => s.writeMemory('bank', [1, 2], 3));
+  assert.throws(() => s.restore('invalid'));
+  assert.throws(() => s.readRegister('address'));
+  assert.throws(() => openGraph({ format: 'circt.construction.v1' }), /v2/);
+  assert.throws(() => openGraph(elaborate(RAM), { library: '/no/such/library.so' }), /Missing/);
+  s.close();
+  assert.ok(s.closed);
+  assert.throws(() => s.reset(), /closed/);
+  assert.throws(() => s.peek('q'), /closed/);
+  assert.throws(() => s.describe(), /closed/);
+  assert.throws(() => s.step(), /closed/);
+  s.close();
+  const api = graphLibrary();
+  for (let i = 0; i < 32; ++i) {
+    const id = BigInt(api.request(0n, { op: 'open', graph: elaborate(RAM) }));
+    assert.equal(api.release(id), true);
+    assert.equal(api.release(id), false);
+    assert.throws(() => api.request(id, { op: 'reset' }), /closed/);
+  }
+});
+
+test('worker isolates own their sessions', async () => {
+  const url = new URL('./worker.mjs', import.meta.url);
+  const results = await Promise.all(
+    [17, 34].map(
+      (value) =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker(url, { workerData: value });
+          worker.once('error', reject);
+          worker.once('message', resolve);
+        })
+    )
+  );
+  assert.deepEqual(results, [17n, 34n]);
+});

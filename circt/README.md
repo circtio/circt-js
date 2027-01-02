@@ -1,7 +1,7 @@
 # @circt/circt
 
-Compile hardware MLIR and run testbenches from Node.js. One import provides
-the compiler client, the Arcilator simulator and their TypeScript types.
+Elaborate circuits, step a graph or run MLIR testbenches from Node.js.
+One import provides the DSL, compiler, simulators and TypeScript types.
 This independent SDK is part of [circtio](https://github.com/circtio).
 
 ## Run from source
@@ -39,6 +39,45 @@ const bytecode = await compileMLIR(bench);
 const { samples } = await simulate(bytecode);
 console.log(samples); // [{ name: 'sum', value: 42n }]
 ```
+
+## Try a circuit in Node
+
+The graph preview runs from source. Use Node.js 20 or later on Linux or
+macOS with its development headers, a C compiler and stable Rust. The
+interpreter needs building once. Elaboration alone only needs Node.
+
+```sh
+git clone -b codex/portable-graph https://github.com/circtio/circt-js.git
+git clone -b codex/portable-graph https://github.com/circtio/circt-runtime.git
+cd circt-js
+npm ci --offline --ignore-scripts
+npm run build:graph
+node
+```
+
+Enter the import first and wait for the prompt before pasting the rest.
+You can also save this as `counter.mjs` and run `node counter.mjs`.
+The reset loads zero, then the four-bit counter wraps after sixteen pulses.
+
+```js
+const { defineModule, elaborate, openGraph, uint } = await import('@circt/circt')
+const Counter = defineModule('Counter', { bits: 8 }, (m, { bits }) => {
+  const { clock, reset } = m.clocked()
+  const q = m.reg('count', uint(bits), { clock, reset, init: 0 })
+  q.connect(q.addWrap(1))
+  m.output('out', uint(bits), q)
+})
+const dut = openGraph(elaborate(Counter, { bits: 4 }))
+dut.poke('reset', true).step()
+dut.poke('reset', false).step(19)
+console.log(dut.peek('out')) // 3n
+dut.close()
+```
+
+Simulation runs in-process without Ruby, CIRCT tools or a child process.
+Set `CIRCT_RUNTIME_DIR` for a custom runtime checkout or
+`CIRCT_GRAPH_LIBRARY` for an existing interpreter library.
+Set `NODE_INCLUDE_DIR` if `node_api.h` is outside the Node installation.
 
 ## API
 

@@ -1,12 +1,16 @@
 {
   "name": "@circt/core",
   "version": "0.0.1-alpha.1",
-  "description": "Check hardware MLIR and generate bytecode using the local CIRCT compiler",
+  "description": "Build typed hardware graphs in JavaScript and compile with CIRCT",
   "type": "module",
-  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./native": { "types": "./native/index.d.ts", "default": "./native/index.js" },
+    "./dsl": { "types": "./dsl/index.d.ts", "default": "./dsl/index.js" }
+  },
   "types": "index.d.ts",
-  "files": ["index.js", "index.d.ts", "LICENSE", "README.md"],
-  "scripts": { "test": "node --test test.mjs" },
+  "files": ["index.js", "index.d.ts", "dsl", "native/*.js", "native/*.d.ts", "native/*.mjs", "native/*.c", "native/prebuilds/*/bridge.node", "native/prebuilds/*/libcirct_graph_interpreter.*", "LICENSE", "README.md"],
+  "scripts": { "test": "node --test test.mjs test/*.mjs", "build:native": "node native/build.mjs" },
   "engines": { "node": ">=20" },
   "homepage": "https://github.com/circtio/circt-js/tree/main/core",
   "repository": { "type": "git", "url": "git+https://github.com/circtio/circt-js.git", "directory": "core" },

@@ -1,5 +1,49 @@
 # @circt/sim
 
+## Run a graph interactively
+
+Run `npm run build:graph` at the root of the SDK with the matching
+`circt-runtime` checkout alongside it. Use `openGraph(graph)` on a
+construction graph from either the JavaScript or Ruby frontend. The
+interpreter runs synchronously in the calling Node thread with no CIRCT
+tools. Give a worker its own session for lengthy runs.
+
+```js
+import { openGraph } from '@circt/sim';
+
+export function exercise(counterGraph) {
+  const dut = openGraph(counterGraph);
+  try {
+    dut.poke('reset', true).step().poke('reset', false);
+    const state = dut.snapshot();
+    const afterTen = dut.step(10).peek('out');
+    dut.restore(state);
+    return [afterTen, dut.step(1).peek('out')];
+  } finally {
+    dut.close();
+  }
+}
+```
+
+* `describe()` lists ports, internal signals and memories. Dots separate
+  instance, field and vector indices. `peek` returns a BigInt or `null`
+  for an unknown word. Drive safe integers, BigInts, decimal strings,
+  booleans or `null`.
+* `evaluate()` settles signals. `commit()` samples edges at the current
+  clock levels. `step(3, ['a', 'b'])` pulses both clocks together three
+  times. The default clock port is named `clock`.
+* `run({ inputs, outputs, commit })` returns named samples.
+  `vectors` accepts an array of runs and `batch` accepts named columns
+  with dense rows. Both reduce calls across the native interface.
+* `readMemory` and `writeMemory` inspect and load banks. `reset()` restores
+  the startup frame. It differs from pulsing a reset input. Use
+  `snapshot()` and `restore()` on the same design to rewind.
+* Missing native libraries and unsupported graph operations raise errors.
+  Use an explicit host model for software devices. The standalone
+  interpreter does not execute arbitrary JavaScript callbacks.
+
+## Run an MLIR testbench
+
 Run a trusted MLIR testbench using the native Arcilator JIT from Node.js.
 This module is part of the
 [CIRCT JavaScript SDK](https://github.com/circtio/circt-js), an independent

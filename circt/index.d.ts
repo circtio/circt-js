@@ -1,2 +1,4 @@
-export { compileMLIR, verify, InvalidModule, RELEASE } from '@circt/core';
-export { simulate, type SimulationOptions, type SimulationResult } from '@circt/sim';
+export { compileMLIR, verify, InvalidModule, RELEASE, requestHost, exportGraph } from '@circt/core';
+export * from '@circt/sim';
+export * from '@circt/core/dsl';
+export type { HostOptions, ExportResult, ExportTarget } from '@circt/core';

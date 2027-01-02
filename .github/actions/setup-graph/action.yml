@@ -1,0 +1,42 @@
+name: Build the JavaScript native bindings
+description: Build the in-process interpreter and optionally the CIRCT compiler host
+inputs:
+  sdk:
+    description: SDK path within the Actions checkout
+    default: '.'
+  compiler:
+    description: Build the host after installing the CIRCT toolchain
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        repository: circtio/circt-runtime
+        ref: c78e6c67b3e48e0ddd0753ca3468896e60aea566
+        path: circt-runtime
+    - uses: dtolnay/rust-toolchain@stable
+    - name: Compile the Node-API bridge and standalone Rust interpreter
+      shell: bash
+      working-directory: ${{ inputs.sdk }}
+      env:
+        CIRCT_RUNTIME_DIR: ${{ github.workspace }}/circt-runtime
+      run: npm run build:graph
+    - uses: actions/checkout@v4
+      if: inputs.compiler == 'true'
+      with:
+        persist-credentials: false
+        repository: circtio/circt-host
+        ref: c4793902a63d5478c2d7b69f46540a48d01e4165
+        path: circt-host
+    - name: Compile the optional host
+      if: inputs.compiler == 'true'
+      shell: bash
+      working-directory: circt-host
+      run: |
+        set -euo pipefail
+        export CIRCT_ROOT="$(dirname "$(dirname "$(command -v circt-opt)")")"
+        cargo build --locked --workspace
+        echo "CIRCT_ROOT=$CIRCT_ROOT" >> "$GITHUB_ENV"
+        echo "CIRCT_HOST_BIN=$PWD/target/debug" >> "$GITHUB_ENV"
